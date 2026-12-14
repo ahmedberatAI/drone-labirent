@@ -1,0 +1,2 @@
+# Windows betiklerinin sat?r sonlar? her bilgisayarda CRLF kals?n
+*.bat text eol=crlf

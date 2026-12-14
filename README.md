@@ -8,6 +8,8 @@ Fizik tabanlı bir simülasyonda dört pervaneli bir drone, haritasını bilmedi
 
 ## Çalıştırma
 
+**Gereken:** Windows 10/11 ve Python 3.12, 3.13 ya da 3.14. `BASLAT.bat` uygun sürümü kendisi bulur (`uv` kuruluysa onu kullanır). LLM modu için Ollama ve `qwen3.5:9b` modeli gerekir; yoksa uygulama klasik algoritmayla çalışır.
+
 1. **`BASLAT.bat`** dosyasına çift tıklayın.
 2. Tarayıcı kendiliğinden açılır (`http://127.0.0.1:8765`). Model GPU'ya birkaç saniyede yüklenir; üst bardaki **LLM** göstergesi yeşile döner.
 3. **Drone'u Bırak** düğmesine (veya **Boşluk** tuşuna) basın.
@@ -76,7 +78,25 @@ Döngü her hücrede tekrarlanır: **Algıla → Düşün → Dön → İlerle**
 | 7×7, kod 73895 | qwen3.5:9b | 49 | 17 | 0 |
 | 7×7, kod 73895 | Klasik (Trémaux) | **41** | 17 | 0 |
 
+**LLM sonuçları çalıştırmadan çalıştırmaya biraz değişir.** Model `temperature: 0.2` ile çalıştığı için aynı labirentte farklı bir yol seçebilir: örneğin 6×6 kod 5, yukarıdaki çalıştırmada 33 kararla, canlı demodaki kayıtta 37 kararla çözüldü. Klasik algoritma ise deterministiktir; karar sayıları her bilgisayarda birebir aynı çıkar (bkz. [Testler](#testler)).
+
 LLM her labirentte daha iyi değil: 7×7 örnekte klasik algoritma daha az kararla çıktı. Sunumda bu dürüst bir tartışma noktası olur, çünkü LLM "kısa yol sezgisi" kullanırken bazen yanlış tarafa sapıyor. Klasik algoritma 8 farklı labirentin 8'ini de çarpışmasız çözdü. LLM kararları ortalama **0,8–1,0 saniye** sürüyor (RTX 5090, model GPU'da 5,5 GB yer kaplıyor).
+
+## Testler
+
+Testler Ollama gerektirmez; labirent üretimini ve klasik modda gerçek fizikli uçuşları baştan sona çalıştırır.
+
+```
+.venv\Scripts\python.exe -m unittest tests.test_simulasyon -v   # 4 test
+.venv\Scripts\python.exe -m tests.headless_test                 # uçuşlar + LLM istemcisi
+```
+
+| Rapor | Ortam | Sonuç |
+|---|---|---|
+| [TEST_SONUCLARI.md](TEST_SONUCLARI.md) (Beyza Seray Seyrek) | macOS, Python 3.13 | 4/4 test, 7 labirentin 7'si çarpışmasız |
+| [TEST_RAPORU_WINDOWS.md](TEST_RAPORU_WINDOWS.md) (İlayda) | Windows 11, Python 3.14, GPU yok | 11 labirentin 11'i çarpışmasız, arayüz ve demo elle test edildi |
+
+Raporlarda bulunan sorunlar giderildi: `BASLAT.bat` artık Python 3.13 yoksa 3.14 ya da 3.12'yi kullanıyor, her hatayı ayrı ve doğru bir mesajla bildiriyor; uzun klasör yolu sorunu aşağıda **Sorun giderme** bölümünde.
 
 ## Sunumda ne anlatılabilir?
 
@@ -112,5 +132,7 @@ Yerelde demo modunu denemek için sunucu açıkken adrese `?demo` ekleyin: `http
 ## Sorun giderme
 
 - **LLM göstergesi kırmızı:** Ollama bulunamadı ya da model eksik. Uygulama yine çalışır ama kararları klasik algoritma verir. Modeli kurmak için: `ollama pull qwen3.5:9b`
-- **"Sunucu başlatılamadı":** 8765 portu kullanımda. Açık kalmış diğer `BASLAT.bat` pencerelerini kapatın.
+- **"Uygun Python bulunamadı":** python.org adresinden Python 3.13 kurun (kurulumda "Add python.exe to PATH" kutusunu işaretleyin) ve `BASLAT.bat`'ı tekrar çalıştırın.
+- **"MuJoCo yüklenemedi" / `DLL load failed ... The filename or extension is too long`:** Klasör yolu Windows'un 260 karakter sınırını aşıyor. Projeyi `C:\projeler\drone-labirent` gibi kısa bir klasöre taşıyın.
+- **"8765 portunu başka bir program kullanıyor":** O programı kapatın ya da başka bir port seçin: `.venv\Scripts\python.exe -m app.server --port 8766`. Labirent Pilotu zaten açıksa `BASLAT.bat` yeni bir kopya açmak yerine mevcut pencereyi tarayıcıda açar.
 - **İlk karar yavaş:** Model ilk açılışta GPU'ya yüklenir (5–60 sn). Üst bardaki gösterge yeşil olmadan başlatmayın.

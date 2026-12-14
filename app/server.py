@@ -9,8 +9,10 @@ import asyncio
 import json
 import math
 import os
+import socket
 import time
 import traceback
+import urllib.request
 import webbrowser
 
 from aiohttp import WSMsgType, web
@@ -194,11 +196,41 @@ async def index(_request):
                             headers={"Cache-Control": "no-store"})
 
 
+def port_busy(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", port))
+            return False
+        except OSError:
+            return True
+
+
+def is_labirent(url: str) -> bool:
+    """Porttaki program bu uygulamanın kendisi mi?"""
+    try:
+        with urllib.request.urlopen(url, timeout=1.5) as r:
+            return b"Labirent Pilotu" in r.read(4096)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
+    url = f"http://127.0.0.1:{args.port}/"
+
+    # Port doluysa hiçbir şey başlatmadan açıkça söyle (Ollama'yı boşuna açma).
+    if port_busy(args.port):
+        if is_labirent(url):
+            print(f"\n  Labirent Pilotu zaten açık → {url}\n  Mevcut pencere tarayıcıda açılıyor.\n")
+            if not args.no_browser:
+                webbrowser.open(url)
+            raise SystemExit(0)
+        print(f"\n  [HATA] {args.port} portunu başka bir program kullanıyor.\n"
+              f"  O programı kapatın ya da başka bir port seçin: python -m app.server --port 8766\n")
+        raise SystemExit(2)
 
     @web.middleware
     async def no_cache(request, handler):
@@ -216,7 +248,6 @@ def main():
 
     async def on_startup(app):
         app["loop_task"] = asyncio.get_running_loop().create_task(sim.run())
-        url = f"http://127.0.0.1:{args.port}/"
         print(f"\n  LLM Labirent Dronu çalışıyor →  {url}\n  Kapatmak için bu pencereyi kapatın (Ctrl+C).\n")
         if not args.no_browser:
             webbrowser.open(url)
