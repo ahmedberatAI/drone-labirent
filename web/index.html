@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labirent Pilotu</title>
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+</head>
+<body>
+
+<!-- ───────────────────────────── Gezinme çubuğu ───────────────────────────── -->
+<header class="nav">
+  <div class="nav-left">
+    <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+      <rect x="1" y="1" width="26" height="26" rx="7.5"/>
+      <path d="M8 9.5h6.5v4.5H11v4.5h9V14h-2.5"/>
+    </svg>
+    <span class="nav-title">Labirent Pilotu</span>
+    <span class="nav-divider"></span>
+    <span class="nav-status" id="phase-pill"><i id="phase-dot"></i><span id="phase-text">Hazır</span></span>
+  </div>
+  <div class="nav-right">
+    <div class="sysinfo">
+      <span class="sys-item"><span class="sys-k">Fizik</span>MuJoCo</span>
+      <span class="sys-item"><i class="led" id="llm-led"></i><span class="sys-k">Model</span><span id="llm-text">bağlanıyor</span></span>
+      <span class="sys-item"><span class="sys-k">Saat</span><span class="num" id="sim-clock">0,0 s</span></span>
+      <span class="sys-item" id="conn-item"><i class="led" id="conn-led"></i><span id="conn-text">Sunucu</span></span>
+    </div>
+    <button class="link" id="btn-help">Nasıl çalışır</button>
+    <button class="pill" id="btn-start"><span id="start-label">Drone'u Bırak</span></button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ───────────────────────────── Sol kenar çubuğu ───────────────────────────── -->
+  <aside class="side side-left">
+    <section>
+      <h2 class="sec">Görev</h2>
+      <div class="group">
+        <div class="row stack">
+          <span class="row-label">Karar verici</span>
+          <div class="seg" id="seg-mode"><button data-v="llm" class="on">LLM</button><button data-v="klasik">Klasik algoritma</button></div>
+        </div>
+        <div class="row stack">
+          <span class="row-label">Labirent boyutu</span>
+          <div class="seg" id="seg-size"><button data-v="5">5×5</button><button data-v="6" class="on">6×6</button><button data-v="7">7×7</button><button data-v="8">8×8</button></div>
+        </div>
+        <div class="row stack">
+          <span class="row-label">Simülasyon hızı</span>
+          <div class="seg" id="seg-speed"><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btn-new">Yeni labirent</button>
+        <button class="btn" id="btn-reset">Tekrar</button>
+        <button class="btn" id="btn-pause"><span id="pause-label">Duraklat</span></button>
+      </div>
+      <p class="meta">Labirent <span class="num" id="seed">—</span> · en kısa yol <span id="shortest">—</span></p>
+    </section>
+
+    <section>
+      <h2 class="sec">Uçuş</h2>
+      <div class="group padded">
+        <div class="metrics">
+          <div class="metric"><span class="m-label">İrtifa</span><span class="m-val"><b id="t-alt">0,00</b><small>m</small></span></div>
+          <div class="metric"><span class="m-label">Hız</span><span class="m-val"><b id="t-spd">0,00</b><small>m/s</small></span></div>
+          <div class="metric"><span class="m-label">Yön</span><span class="m-val"><b id="t-yaw">0</b><small>°</small></span></div>
+          <div class="metric"><span class="m-label">Hücre</span><span class="m-val"><b id="t-cell">0, 0</b></span></div>
+        </div>
+        <div class="hairline"></div>
+        <div class="flight-row">
+          <div class="attitude">
+            <canvas id="horizon"></canvas>
+            <div class="att-vals"><span>Yatış <b class="num" id="t-roll">0,0°</b></span><span>Yunuslama <b class="num" id="t-pitch">0,0°</b></span></div>
+          </div>
+          <div class="motors" id="motor-bars">
+            <div class="mtr"><div class="mtr-track"><div class="mtr-fill"></div></div><span>M1</span></div>
+            <div class="mtr"><div class="mtr-track"><div class="mtr-fill"></div></div><span>M2</span></div>
+            <div class="mtr"><div class="mtr-track"><div class="mtr-fill"></div></div><span>M3</span></div>
+            <div class="mtr"><div class="mtr-track"><div class="mtr-fill"></div></div><span>M4</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grow">
+      <h2 class="sec">Lidar <span class="sec-note">90 ışın · 360°</span></h2>
+      <div class="group padded radar-group">
+        <canvas id="radar"></canvas>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ───────────────────────────── Orta alan ───────────────────────────── -->
+  <main class="center">
+    <div class="viewport">
+      <div id="three"></div>
+
+      <div class="steps" id="steps">
+        <div class="steps-thumb" id="steps-thumb"></div>
+        <span data-s="algila">Algıla</span>
+        <span data-s="dusun">Düşün</span>
+        <span data-s="don">Dön</span>
+        <span data-s="ilerle">İlerle</span>
+      </div>
+
+      <div class="minimap">
+        <div class="mm-head">
+          <span>Drone'un haritası</span>
+          <label class="switch small"><input type="checkbox" id="tg-truth"><i></i><span>Gerçek</span></label>
+        </div>
+        <canvas id="mindmap"></canvas>
+        <div class="mm-legend">
+          <span><i class="dot blue"></i>Lidar</span>
+          <span><i class="dot ink"></i>Duvar</span>
+          <span><i class="dot tint"></i>Ziyaret</span>
+          <span><i class="dot orange"></i>1×</span>
+          <span><i class="dot red"></i>2× geçit</span>
+        </div>
+      </div>
+
+      <div class="hero" id="hero">
+        <p class="eyebrow">LLM destekli otonom drone</p>
+        <h1>Bırakın.<br>Yolunu kendisi bulsun.</h1>
+        <p class="hero-sub">Haritası yok. Sadece lidar, kendi hafızası ve bu bilgisayarda çalışan bir dil modeli var.</p>
+        <div class="hero-cta">
+          <button class="pill large" id="hero-start">Drone'u Bırak</button>
+          <button class="link large" id="hero-help">Nasıl çalışır <span class="chev">›</span></button>
+        </div>
+      </div>
+
+      <div class="callout" id="bubble">
+        <div class="callout-head"><span id="bubble-mode">qwen3.5:9b</span><span id="bubble-meta"></span></div>
+        <div class="callout-body" id="bubble-text"></div>
+      </div>
+
+      <div class="vp-legend">
+        <span><i class="dot start"></i>Başlangıç</span>
+        <span><i class="dot green"></i>Çıkış</span>
+        <span><i class="dot tint"></i>Ziyaret edildi</span>
+        <span><i class="line"></i>Rota</span>
+      </div>
+
+      <div class="vp-controls">
+        <div class="seg material" id="seg-cam">
+          <button data-cam="genel" class="on">Genel</button>
+          <button data-cam="takip">Takip</button>
+          <button data-cam="ustten">Üstten</button>
+          <button data-cam="sinema">Sinematik</button>
+        </div>
+      </div>
+
+      <div class="vp-toggles">
+        <label class="switch"><input type="checkbox" id="tg-fog" checked><i></i><span>Keşif görünümü</span></label>
+        <label class="switch"><input type="checkbox" id="tg-rays" checked><i></i><span>Lidar ışınları</span></label>
+      </div>
+
+      <div class="toasts" id="toasts"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span>Süre</span><b><em id="s-time">0,0</em> s</b></div>
+      <div class="stat"><span>Karar</span><b><em id="s-steps">0</em></b></div>
+      <div class="stat"><span>LLM kararı</span><b><em id="s-llm">0</em></b></div>
+      <div class="stat"><span>Ort. LLM süresi</span><b><em id="s-lat">—</em> s</b></div>
+      <div class="stat"><span>Ziyaret edilen</span><b><em id="s-visited">0</em><small id="s-cells"> / 36</small></b></div>
+      <div class="stat"><span>Mesafe</span><b><em id="s-dist">0,0</em> m</b></div>
+      <div class="stat"><span>Çarpışma</span><b><em id="s-coll">0</em></b></div>
+      <div class="stat"><span>Yedek</span><b><em id="s-fb">0</em></b></div>
+    </div>
+  </main>
+
+  <!-- ───────────────────────────── Sağ denetçi ───────────────────────────── -->
+  <aside class="side side-right">
+    <section>
+      <h2 class="sec">Karar <span class="chip" id="dec-mode">Bekliyor</span></h2>
+      <div class="group padded decision">
+        <div class="dec-head">
+          <div>
+            <div class="dec-step" id="dec-step">Henüz karar yok</div>
+            <div class="dec-sub" id="dec-sub">Drone bırakıldığında her hücredeki karar burada görünür.</div>
+          </div>
+          <div class="dec-lat num" id="dec-lat"></div>
+        </div>
+        <div class="dec-action" id="dec-action-wrap">
+          <svg class="dec-glyph" id="dec-glyph" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
+          <span id="dec-action">—</span>
+          <span class="dec-abs" id="dec-abs"></span>
+        </div>
+        <p class="thought" id="thought">Model her kavşakta önce kısa bir gerekçe yazar, ardından yönü seçer.</p>
+        <div class="opts" id="opts">
+          <div class="opt" data-rel="ILERI"><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg><span class="o-name">İleri</span><span class="o-info"></span><span class="o-state"></span></div>
+          <div class="opt" data-rel="SOL"><svg viewBox="0 0 24 24"><path d="M19 12H5M11.5 5.5L5 12l6.5 6.5"/></svg><span class="o-name">Sol</span><span class="o-info"></span><span class="o-state"></span></div>
+          <div class="opt" data-rel="SAG"><svg viewBox="0 0 24 24"><path d="M5 12h14M12.5 5.5L19 12l-6.5 6.5"/></svg><span class="o-name">Sağ</span><span class="o-info"></span><span class="o-state"></span></div>
+          <div class="opt" data-rel="GERI"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.5 12.5L12 19l6.5-6.5"/></svg><span class="o-name">Geri</span><span class="o-info"></span><span class="o-state"></span></div>
+        </div>
+        <details class="disc">
+          <summary>Modele giden mesaj</summary>
+          <pre id="prompt"></pre>
+          <div class="pre-label">Sistem talimatı</div>
+          <pre id="system"></pre>
+        </details>
+        <details class="disc">
+          <summary>Model çıktısı <span class="muted">JSON</span></summary>
+          <pre id="raw"></pre>
+        </details>
+      </div>
+    </section>
+
+    <section class="grow">
+      <h2 class="sec">Geçmiş <span class="sec-note" id="hist-count"></span></h2>
+      <div class="group hist" id="hist"></div>
+    </section>
+  </aside>
+</div>
+
+<!-- ───────────────────────────── Nasıl çalışır ───────────────────────────── -->
+<div class="sheet-bg" id="help">
+  <div class="sheet">
+    <button class="sheet-close" id="help-close" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <p class="eyebrow">Nasıl çalışır</p>
+    <h2 class="sheet-title">Haritasız. Kendi başına.</h2>
+    <p class="sheet-lead">Drone labirenti bilmez. Her hücrede çevresini lidar ile tarar, gördüklerini ve hafızasını metne çevirir ve bu bilgisayarda çalışan bir dil modeline sorar. Modelin kararını fizik tabanlı bir uçuş kontrolcüsü uygular.</p>
+    <ol class="flow">
+      <li><span class="flow-n">1</span><b>Fizik</b><p>MuJoCo dünyasında 1,2 kg'lık dört pervaneli drone, 500 Hz'de simüle edilir.</p></li>
+      <li><span class="flow-n">2</span><b>Algılama</b><p>360° lidar, 90 ışınla 8 metreye kadar mesafe ölçer.</p></li>
+      <li><span class="flow-n">3</span><b>Hafıza</b><p>Açık yönler, ziyaret sayıları ve geçit işaretleri drone'un kendi haritasına yazılır.</p></li>
+      <li><span class="flow-n">4</span><b>Karar</b><p>qwen3.5:9b durumu okur, tek cümlelik bir gerekçe yazar ve yönü seçer.</p></li>
+      <li><span class="flow-n">5</span><b>Uçuş</b><p>Yörünge planlayıcı ve geometrik kontrolcü, kararı dört motor itkisine çevirir.</p></li>
+    </ol>
+    <div class="sheet-cols">
+      <div>
+        <h3>LLM'in rolü</h3>
+        <p>Modelin cevabı bir JSON şemasıyla sınırlıdır: yalnızca o an fiziksel olarak açık olan yönlerden birini seçebilir. Tek yol varsa model çağrılmaz. Model yanıt veremezse klasik algoritma o adımı devralır.</p>
+      </div>
+      <div>
+        <h3>Güvenilirlik</h3>
+        <p>Trémaux hafızası her geçitten kaç kez geçildiğini tutar; iki kez geçilen geçit kapanır, böylece drone döngüye giremez. Aynı labirenti klasik algoritmayla çözdürerek karşılaştırma yapabilirsiniz.</p>
+      </div>
+    </div>
+    <div class="keys">
+      <span><kbd>Boşluk</kbd>Bırak / duraklat</span>
+      <span><kbd>N</kbd>Yeni labirent</span>
+      <span><kbd>R</kbd>Tekrar</span>
+      <span><kbd>1</kbd>–<kbd>4</kbd>Kamera</span>
+      <span><kbd>H</kbd>Bu sayfa</span>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────────────────────── Bitiş ───────────────────────────── -->
+<div class="sheet-bg" id="done">
+  <div class="sheet done-sheet">
+    <div class="done-check"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7.5 7.5L38 19"/></svg></div>
+    <h2 class="sheet-title">Çıkış bulundu.</h2>
+    <p class="sheet-lead" id="done-lead"></p>
+    <div class="done-grid" id="done-grid"></div>
+    <div class="done-actions">
+      <button class="btn" id="done-again">Tekrar dene</button>
+      <button class="pill" id="done-new">Yeni labirent</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

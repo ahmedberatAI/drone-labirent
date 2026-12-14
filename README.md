@@ -1,0 +1,100 @@
+# Labirent Pilotu: LLM ile Otonom Drone
+
+Fizik tabanlı bir simülasyonda dört pervaneli bir drone, haritasını bilmediği bir labirentte çıkışı kendi başına bulur. Her kavşakta ne yapacağına, bilgisayarda yerel olarak çalışan bir dil modeli (**qwen3.5:9b**) karar verir.
+
+## Çalıştırma
+
+1. **`BASLAT.bat`** dosyasına çift tıklayın.
+2. Tarayıcı kendiliğinden açılır (`http://127.0.0.1:8765`). Model GPU'ya birkaç saniyede yüklenir; üst bardaki **LLM** göstergesi yeşile döner.
+3. **Drone'u Bırak** düğmesine (veya **Boşluk** tuşuna) basın.
+
+Sunumdan önce tarayıcıyı **F11** ile tam ekran yapın. Ekran 1920×1080 çözünürlüğe göre tasarlandı.
+
+| Tuş | İşlev |
+|---|---|
+| Boşluk | Drone'u bırak / duraklat |
+| N | Yeni labirent |
+| R | Aynı labirenti baştan başlat |
+| 1 – 4 | Kamera: Genel · Takip · Üstten · Sinematik |
+| H | "Nasıl çalışır?" penceresi |
+
+## Arayüz
+
+Arayüz Apple'ın tasarım dilini izler: açık zemin (#f5f5f7), beyaz kartlar, tek vurgu rengi (Apple mavisi #0071e3), Inter yazı tipi ve macOS profesyonel uygulamalarındaki gibi kenar çubuğu + orta alan + denetçi düzeni.
+
+- **Sol:** görev ayarları, uçuş telemetrisi (irtifa, hız, yön, yapay ufuk, motor itkileri) ve lidar radarı.
+- **Orta:** beyaz maket görünümünde 3D sahne. Rota mavi bir çizgiyle, ziyaret edilen hücreler açık maviyle gösterilir. Sol üstte o anki aşama (Algıla · Düşün · Dön · İlerle), sağ üstte drone'un kendi çizdiği harita yer alır.
+- **Sağ:** her adımda modelin kararı, gerekçesi, dört yönün durumu ve karar geçmişi.
+- **Alt:** süre, karar sayısı, LLM kararı, ortalama LLM süresi, ziyaret edilen hücre, mesafe, çarpışma.
+
+1920×1080 ve 1366×768 çözünürlüklerde test edildi.
+
+## Sistem nasıl çalışıyor?
+
+```
+MuJoCo fizik dünyası (500 Hz)
+   │  labirent duvarları + 1,2 kg kuadkopter (4 ayrı motor itkisi)
+   ▼
+Lidar (90 ışın, 360°, 8 m, gürültülü)
+   ▼
+Hafıza / harita  ── drone kendi haritasını çıkarır: açık yönler, ziyaret sayıları,
+   │                 her geçitten kaç kez geçildiği (Trémaux işaretleri)
+   ▼
+Durum metni (prompt) → qwen3.5:9b (Ollama, yerel GPU)
+   │  cevap JSON şemasıyla kısıtlı: {"dusunce": "...", "eylem": "ILERI|SAG|SOL|GERI"}
+   ▼
+Min-sarsıntı (min-jerk) yörünge planlayıcı → SE(3) geometrik uçuş kontrolcüsü → 4 motor
+```
+
+Döngü her hücrede tekrarlanır: **Algıla → Düşün → Dön → İlerle**.
+
+### LLM'in rolü
+- Drone labirentin haritasını **bilmez**. LLM'e yalnızca o anki lidar ölçümleri ve drone'un kendi hafızası gönderilir.
+- Model önce tek cümlelik bir gerekçe yazar, sonra yönü seçer. Bu gerekçe arayüzde canlı olarak akar.
+- JSON şeması yalnızca o an fiziksel olarak açık olan yönlere izin verir. Bu yüzden model duvara doğru bir komut veremez.
+- Tek bir yol varsa model çağrılmaz ("Otomatik"). Model hata verirse klasik algoritma o adımı devralır ("Yedek").
+
+### Güvenilirlik
+- **Trémaux hafızası:** iki kez geçilen geçit kapanır, böylece drone sonsuz döngüye giremez.
+- **Klasik mod:** aynı labirent LLM olmadan, saf algoritmayla çözdürülüp karşılaştırılabilir.
+- **Gerçek fizik:** drone motor itkileriyle uçar, eğim ve hız sınırları vardır, duvara temas çarpışma olarak sayılır.
+
+## Test sonuçları (bu bilgisayarda)
+
+| Labirent | Karar verici | Karar sayısı | En kısa yol | Çarpışma |
+|---|---|---|---|---|
+| 6×6, kod 2 | qwen3.5:9b | **11** | 11 | 0 |
+| 6×6, kod 2 | Klasik (Trémaux) | 39 | 11 | 0 |
+| 6×6, kod 5 | qwen3.5:9b | **33** | 17 | 0 |
+| 6×6, kod 5 | Klasik (Trémaux) | 57 | 17 | 0 |
+| 6×6, kod 42 | qwen3.5:9b | 23 | 13 | 0 |
+| 6×6, kod 42 | Klasik (Trémaux) | 33 | 13 | 0 |
+| 7×7, kod 73895 | qwen3.5:9b | 49 | 17 | 0 |
+| 7×7, kod 73895 | Klasik (Trémaux) | **41** | 17 | 0 |
+
+LLM her labirentte daha iyi değil: 7×7 örnekte klasik algoritma daha az kararla çıktı. Sunumda bu dürüst bir tartışma noktası olur, çünkü LLM "kısa yol sezgisi" kullanırken bazen yanlış tarafa sapıyor. Klasik algoritma 8 farklı labirentin 8'ini de çarpışmasız çözdü. LLM kararları ortalama **0,8–1,0 saniye** sürüyor (RTX 5090, model GPU'da 5,5 GB yer kaplıyor).
+
+## Sunumda ne anlatılabilir?
+
+1. **"Bıraktığımız anda yol buluyor":** Drone'u Bırak'a basın; drone kalkar, tarar ve ilk kararını verir.
+2. **Sağ panel:** LLM'e giden mesajı ("Modele giden mesaj") ve modelin ham JSON cevabını açıp gösterin. Pusuladaki dört yön, modelin o an neleri gördüğünü özetler.
+3. **Mini harita:** Drone'un zihnindeki harita lidar noktalarıyla adım adım çizilir. "Gerçeği göster" ile gerçek labirentle karşılaştırın.
+4. **Keşif görünümü:** Soluk duvarlar, drone'un henüz görmediği yerlerdir. Lidar bir duvara çarptığı anda o duvar belirginleşir.
+5. **Karşılaştırma:** Aynı labirenti **Klasik algoritma** ile çözdürün (Tekrar düğmesi aynı labirenti yeniden açar) ve karar sayılarını kıyaslayın.
+
+## Dosyalar
+
+| Dosya | İçerik |
+|---|---|
+| `app/maze.py` | Labirent üretimi (geri izleme + döngüler, çıkış uzak bir kenarda) |
+| `app/physics.py` | MuJoCo modeli, kuadkopter, SE(3) kontrolcü, lidar |
+| `app/mission.py` | Görev döngüsü, drone hafızası, prompt, Trémaux algoritması |
+| `app/llm.py` | Ollama bağlantısı: otomatik başlatma, ön yükleme, akışlı karar |
+| `app/server.py` | Web sunucusu, gerçek zamanlı simülasyon, WebSocket yayını |
+| `web/` | Arayüz: Three.js 3D sahne, radar, harita, LLM paneli (internetsiz çalışır) |
+
+## Sorun giderme
+
+- **LLM göstergesi kırmızı:** Ollama bulunamadı ya da model eksik. Uygulama yine çalışır ama kararları klasik algoritma verir. Modeli kurmak için: `ollama pull qwen3.5:9b`
+- **"Sunucu başlatılamadı":** 8765 portu kullanımda. Açık kalmış diğer `BASLAT.bat` pencerelerini kapatın.
+- **İlk karar yavaş:** Model ilk açılışta GPU'ya yüklenir (5–60 sn). Üst bardaki gösterge yeşil olmadan başlatmayın.

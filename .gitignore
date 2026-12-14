@@ -1,0 +1,11 @@
+﻿# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Yerel araç ayarları
+.claude/
+
+# İşletim sistemi
+Thumbs.db
+.DS_Store
