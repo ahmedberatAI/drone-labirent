@@ -1,0 +1,95 @@
+{
+ "model": "qwen3.5:9b",
+ "runs": [
+  {
+   "file": "6x6-2-llm.json",
+   "size": 6,
+   "seed": 2,
+   "mode": "llm",
+   "steps": 11,
+   "shortest": 11,
+   "time": 40.6
+  },
+  {
+   "file": "6x6-2-klasik.json",
+   "size": 6,
+   "seed": 2,
+   "mode": "klasik",
+   "steps": 39,
+   "shortest": 11,
+   "time": 117.1
+  },
+  {
+   "file": "6x6-5-llm.json",
+   "size": 6,
+   "seed": 5,
+   "mode": "llm",
+   "steps": 37,
+   "shortest": 17,
+   "time": 137.8
+  },
+  {
+   "file": "6x6-5-klasik.json",
+   "size": 6,
+   "seed": 5,
+   "mode": "klasik",
+   "steps": 57,
+   "shortest": 17,
+   "time": 179.3
+  },
+  {
+   "file": "5x5-7-llm.json",
+   "size": 5,
+   "seed": 7,
+   "mode": "llm",
+   "steps": 27,
+   "shortest": 19,
+   "time": 103.4
+  },
+  {
+   "file": "5x5-7-klasik.json",
+   "size": 5,
+   "seed": 7,
+   "mode": "klasik",
+   "steps": 27,
+   "shortest": 19,
+   "time": 90.1
+  },
+  {
+   "file": "7x7-21-llm.json",
+   "size": 7,
+   "seed": 21,
+   "mode": "llm",
+   "steps": 23,
+   "shortest": 15,
+   "time": 88.4
+  },
+  {
+   "file": "7x7-21-klasik.json",
+   "size": 7,
+   "seed": 21,
+   "mode": "klasik",
+   "steps": 23,
+   "shortest": 15,
+   "time": 74.6
+  },
+  {
+   "file": "8x8-11-llm.json",
+   "size": 8,
+   "seed": 11,
+   "mode": "llm",
+   "steps": 55,
+   "shortest": 43,
+   "time": 203.3
+  },
+  {
+   "file": "8x8-11-klasik.json",
+   "size": 8,
+   "seed": 11,
+   "mode": "klasik",
+   "steps": 63,
+   "shortest": 43,
+   "time": 195.3
+  }
+ ]
+}

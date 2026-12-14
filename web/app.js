@@ -23,13 +23,31 @@ let ws = null, maze = null, phase = 'hazir', settings = {}, lastState = null, hi
 let modelName = 'qwen3.5:9b';
 
 // ───────────────────────────── bağlantı
+// Sunucu yoksa (GitHub Pages) ya da adreste ?demo varsa kayıttan oynatma moduna geçilir.
+const DEMO = location.hostname.endsWith('github.io') || new URLSearchParams(location.search).has('demo');
+let demo = null;
+
 function connect() {
+  if (DEMO) return connectDemo();
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => setConn(true);
   ws.onclose = () => { setConn(false); setTimeout(connect, 1200); };
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
 }
-function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+async function connectDemo() {
+  document.body.classList.add('demo');
+  $('conn-led').className = 'led ok';
+  $('conn-text').textContent = 'Demo kaydı';
+  $('conn-item').title = 'Bu sayfa statik bir demo: uçuşlar ve model kararları gerçek bir çalıştırmadan kaydedildi.';
+  const { DemoPlayer } = await import('./demo.js');
+  demo = new DemoPlayer(handle);
+  try { await demo.open(); }
+  catch (e) { toast(`Demo kayıtları yüklenemedi: ${e.message}`, 'error'); }
+}
+function send(o) {
+  if (demo) return demo.command(o);
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+}
 function setConn(ok) {
   $('conn-led').className = 'led ' + (ok ? 'ok' : 'err');
   $('conn-text').textContent = ok ? 'Bağlı' : 'Bağlantı yok';

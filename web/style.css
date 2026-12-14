@@ -541,3 +541,8 @@ kbd { font-family: var(--font); font-size: 12px; font-weight: 600; color: var(--
 @media (max-width: 1400px) {
   .sysinfo { display: none; }
 }
+/* ── demo (GitHub Pages, kayıttan oynatma) ── */
+.demo-only { display: none; }
+body.demo .demo-only { display: block; }
+.hero-note { margin: 22px 0 0; max-width: 460px; font-size: 13px; line-height: 1.45; color: var(--ink-3); letter-spacing: -0.006em; }
+.sheet-note { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--bg); font-size: 13px; line-height: 1.45; color: var(--ink-2); }

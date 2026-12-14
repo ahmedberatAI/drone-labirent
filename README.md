@@ -2,6 +2,10 @@
 
 Fizik tabanlı bir simülasyonda dört pervaneli bir drone, haritasını bilmediği bir labirentte çıkışı kendi başına bulur. Her kavşakta ne yapacağına, bilgisayarda yerel olarak çalışan bir dil modeli (**qwen3.5:9b**) karar verir.
 
+**Canlı demo:** https://ahmedberatai.github.io/drone-labirent/
+
+> Canlı demo statiktir: GitHub Pages'de Python, MuJoCo ve dil modeli çalışamaz. Bu yüzden görevler bilgisayarda gerçek fizik ve gerçek qwen3.5:9b ile bir kez çalıştırılıp kaydedildi (`web/demo/`), sayfa bu kayıtları aynı zamanlamayla oynatır. Gerçek zamanlı sürüm için aşağıdaki adımlarla yerelde çalıştırın.
+
 ## Çalıştırma
 
 1. **`BASLAT.bat`** dosyasına çift tıklayın.
@@ -91,7 +95,19 @@ LLM her labirentte daha iyi değil: 7×7 örnekte klasik algoritma daha az karar
 | `app/mission.py` | Görev döngüsü, drone hafızası, prompt, Trémaux algoritması |
 | `app/llm.py` | Ollama bağlantısı: otomatik başlatma, ön yükleme, akışlı karar |
 | `app/server.py` | Web sunucusu, gerçek zamanlı simülasyon, WebSocket yayını |
+| `app/record_demo.py` | Canlı demo için görevleri gerçek LLM ile çalıştırıp `web/demo/` altına kaydeder |
+| `web/demo.js` | Sunucu yokken kayıtları oynatan demo oynatıcı (GitHub Pages) |
 | `web/` | Arayüz: Three.js 3D sahne, radar, harita, LLM paneli (internetsiz çalışır) |
+
+## Canlı demoyu güncelleme
+
+```
+.venv\Scripts\python.exe -m app.record_demo      # kayıtları yeniden üretir (Ollama gerekir)
+git subtree split --prefix web -b gh-pages       # web/ klasöründen Pages dalı
+git push -f origin gh-pages
+```
+
+Yerelde demo modunu denemek için sunucu açıkken adrese `?demo` ekleyin: `http://127.0.0.1:8765/?demo`
 
 ## Sorun giderme
 
